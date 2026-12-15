@@ -1,0 +1,165 @@
+/* «Третья опция» — інтерфейс гри. Мінімум тексту, без плашок і рамок. */
+html.playmode, body.playmode { background: #000; overflow: hidden; cursor: none; }
+body.playmode.to-cursor { cursor: default; }
+body.playmode #panel, body.playmode #topbar, body.playmode #hint, body.playmode #start, body.playmode #perfhud,
+body.playmode #asset-browser, body.playmode #phaven, body.playmode #dlbar, body.playmode #joy-look, body.playmode #joy-move,
+body.playmode #toast, body.playmode #loading, body.playmode #modal-scrim, body.playmode #lmmgr-scrim, body.playmode #ctxmenu,
+body.playmode #devConsole, body.playmode #devToggle, body.playmode #fatal.hide { display: none !important; }
+body.playmode #gpu { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+:root {
+  --to-head: "Unbounded", "Segoe UI", sans-serif;
+  --to-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ---- завантаження */
+#to-boot { position: fixed; inset: 0; z-index: 90; background: #000; display: flex; align-items: center; justify-content: center;
+  transition: opacity .9s ease; }
+#to-boot.gone { opacity: 0; pointer-events: none; }
+/* заставка (відео з лого) поверх титульної картки; картка — 16:9 по центру, як кадр заставки */
+#to-boot .ti-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; z-index: 2;
+  transition: opacity .6s ease; }
+#to-boot .ti-video.gone { opacity: 0; }
+#to-boot .ti-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+#to-boot .ti-box { position: relative; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; }
+#to-boot .ti-box img { display: block; width: 100%; height: 100%; }
+/* «Загрузка» + спінер iOS на 8 рисок — там само, де в кадрі заставки (62 % висоти) */
+#to-boot .ti-load { position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 12px;
+  font-family: var(--to-body); font-size: clamp(13px, 1.35vw, 26px); color: rgba(225, 228, 232, .92); white-space: nowrap; transition: opacity .4s; }
+#to-boot.ready .ti-load { opacity: 0; }
+#to-boot .ti-spin { position: relative; width: 1.3em; height: 1.3em; }
+#to-boot .ti-spin i { position: absolute; left: calc(50% - 0.06em); top: 0; width: 0.12em; height: 0.36em; border-radius: 0.06em; background: #ebeef2;
+  transform-origin: 0.06em 0.65em; transform: rotate(calc(var(--i) * 45deg)); opacity: .22;
+  animation: ti-fade .8s linear infinite; animation-delay: calc((var(--i) - 8) * .1s); }
+@keyframes ti-fade { 0% { opacity: 1; } 100% { opacity: .22; } }
+#to-boot.fail .ti-spin { display: none; }
+#to-boot.fail .ti-load { color: #ff7a6e; opacity: 1; }
+
+/* ---- HUD */
+#to-hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; font-family: var(--to-body); color: #f2f4f1; }
+#to-cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
+  background: rgba(255, 255, 255, .55); transition: transform .15s, background .15s; }
+#to-cross.hot { transform: scale(1.8); background: rgba(255, 255, 255, .9); }
+#to-prompt { position: absolute; left: 50%; top: calc(50% + 28px); transform: translateX(-50%); font-size: 14px;
+  color: rgba(255, 255, 255, .82); text-shadow: 0 1px 3px rgba(0, 0, 0, .8); white-space: nowrap; }
+#to-prompt b { font-weight: 600; color: #fff; margin-right: 6px; }
+#to-sub { position: absolute; left: 50%; bottom: 9vh; transform: translateX(-50%); max-width: min(900px, 80vw); text-align: center;
+  font-size: 19px; line-height: 1.4; text-shadow: 0 1px 4px rgba(0, 0, 0, .9); opacity: 0; transition: opacity .25s; }
+#to-sub.on { opacity: 1; }
+#to-sub .who { color: rgba(255, 255, 255, .6); margin-right: 8px; }
+#to-fps { position: absolute; right: 14px; top: 10px; font: 12px ui-monospace, Consolas, monospace; color: rgba(255, 255, 255, .7);
+  text-shadow: 0 1px 2px #000; display: none; white-space: pre; text-align: right; }
+#to-fps.on { display: block; }
+#to-lock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 15px; color: rgba(255, 255, 255, .75);
+  text-shadow: 0 1px 3px #000; display: none; }
+#to-lock.on { display: block; }
+
+/* ---- пауза (Esc) і графіка: простий текст, вибране — білим */
+#to-pause { position: fixed; inset: 0; z-index: 72; display: none; cursor: default;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .82) 0, rgba(0, 0, 0, .62) 46%, rgba(0, 0, 0, .25) 100%); }
+#to-pause.on { display: block; }
+#to-pause .p-col { position: absolute; left: 7vw; top: 50%; transform: translateY(-50%); font-family: var(--to-body); color: #f2f4f1; }
+#to-pause .p-go { all: unset; cursor: pointer; font-family: var(--to-head); font-size: 24px; color: rgba(232, 239, 233, .85);
+  margin-bottom: 34px; display: inline-block; transition: color .15s; }
+#to-pause .p-go:hover { color: #9dff8a; }
+#to-pause .p-rows { display: grid; grid-template-columns: auto auto; column-gap: 40px; row-gap: 15px; align-items: baseline; }
+#to-pause .p-row { display: contents; }
+#to-pause .p-l { font-size: 14px; color: rgba(255, 255, 255, .5); }
+#to-pause .p-v { display: flex; gap: 20px; }
+#to-pause .p-v button { all: unset; cursor: pointer; font-size: 15px; color: rgba(255, 255, 255, .38); transition: color .12s; }
+#to-pause .p-v button:hover { color: rgba(255, 255, 255, .75); }
+#to-pause .p-v button.on { color: #fff; }
+
+/* ---- глава: затемнення, меню, телефон, картка */
+#to-fade { position: fixed; inset: 0; z-index: 60; background: #000; opacity: 0; pointer-events: none; }
+#to-card { position: fixed; inset: 0; z-index: 61; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-family: var(--to-head); font-size: 30px; font-weight: 500; color: #e8efe9; letter-spacing: .03em; opacity: 0; transition: opacity 1.2s ease; }
+#to-card.on { opacity: 1; }
+#to-menu { position: fixed; inset: 0; z-index: 70; background: #000; display: none; }
+#to-menu.on { display: block; }
+#to-menu .m-bg { position: absolute; inset: 0; background: #000 url(/game/ui/menu_bg.png) center / contain no-repeat; }
+#to-menu nav { position: absolute; left: 7vw; bottom: 11vh; display: flex; flex-direction: column; gap: 14px; }
+#to-menu button { all: unset; cursor: pointer; font-family: var(--to-head); font-size: 22px; color: rgba(232, 239, 233, .62); transition: color .15s; }
+#to-menu button:hover { color: #9dff8a; }
+body.playmode #to-menu, body.playmode #to-phone { cursor: default; }
+#to-phone { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; }
+#to-phone.on { display: flex; }
+#to-phone .ph { width: 300px; height: 560px; border-radius: 38px; background: #07090a; display: flex; flex-direction: column; align-items: center;
+  font-family: var(--to-body); color: #eef2ef; box-shadow: 0 30px 80px rgba(0, 0, 0, .7); }
+#to-phone .ph-time { margin-top: 56px; font-size: 15px; color: rgba(238, 242, 239, .5); }
+#to-phone .ph-who { margin-top: 80px; font-size: 26px; font-weight: 500; }
+#to-phone .ph-sub { margin-top: 8px; font-size: 14px; color: rgba(238, 242, 239, .45); }
+#to-phone .ph-btns { margin-top: auto; margin-bottom: 64px; display: flex; flex-direction: column; gap: 22px; align-items: center; }
+#to-phone button { all: unset; cursor: pointer; font-size: 19px; font-weight: 500; transition: opacity .15s; opacity: .85; }
+#to-phone button:hover { opacity: 1; }
+#to-phone .ok { color: #4cd964; } #to-phone .no { color: #ff5e57; } #to-phone .sy { color: #c8ff3e; }
+body.to-glitch #gpu, body.to-glitch #to-phone .ph { animation: to-glitch .09s steps(2) infinite; }
+@keyframes to-glitch { 0% { transform: translate(0, 0); filter: hue-rotate(0deg); } 50% { transform: translate(-6px, 3px); filter: hue-rotate(90deg) saturate(3); } 100% { transform: translate(5px, -2px); filter: none; } }
+
+/* ---- підказки керування: простий текст над субтитрами */
+#to-hint { position: fixed; left: 50%; bottom: 17vh; transform: translateX(-50%); z-index: 46; pointer-events: none; text-align: center;
+  font-family: var(--to-body); font-size: 15px; line-height: 1.75; color: rgba(255, 255, 255, .8); text-shadow: 0 1px 3px rgba(0, 0, 0, .85);
+  opacity: 0; transition: opacity .35s; white-space: nowrap; }
+#to-hint.on { opacity: 1; }
+#to-hint b { font-weight: 600; color: #fff; margin-right: 6px; }
+
+/* ---- видошукач фотоаппарата: кути кадру, центр, затемнені краї */
+#to-vf { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0; transition: opacity .1s;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, .6) 100%); }
+#to-vf.on { opacity: 1; }
+#to-vf i { position: absolute; width: 38px; height: 38px; border: 0 solid rgba(255, 255, 255, .72); }
+#to-vf i:nth-child(1) { left: 10vw; top: 12vh; border-left-width: 2px; border-top-width: 2px; }
+#to-vf i:nth-child(2) { right: 10vw; top: 12vh; border-right-width: 2px; border-top-width: 2px; }
+#to-vf i:nth-child(3) { left: 10vw; bottom: 12vh; border-left-width: 2px; border-bottom-width: 2px; }
+#to-vf i:nth-child(4) { right: 10vw; bottom: 12vh; border-right-width: 2px; border-bottom-width: 2px; }
+#to-vf::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  background: linear-gradient(rgba(255, 255, 255, .6), rgba(255, 255, 255, .6)) center / 1px 100% no-repeat,
+              linear-gradient(rgba(255, 255, 255, .6), rgba(255, 255, 255, .6)) center / 100% 1px no-repeat; }
+body.to-vf #to-cross, body.to-vf #to-prompt { display: none; }
+/* ---- поранення: червоні краї кадру (спалах від удару + стійкий при малому здоров'ї) */
+#to-dmg { position: fixed; inset: 0; z-index: 31; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(120, 0, 0, 0) 30%, rgba(110, 0, 0, .55) 70%, rgba(70, 0, 0, .92) 100%); }
+#to-flash { position: fixed; inset: 0; z-index: 59; background: #f4f8ff; opacity: 0; pointer-events: none; }
+
+/* ---- записка: сторінка з блокнота на весь екран (лінійка, поле, рукопис чорнилом) */
+@font-face { font-family: 'Caveat'; font-weight: 500; src: url(/game/ui/fonts/caveat-cyr.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Caveat'; font-weight: 500; src: url(/game/ui/fonts/caveat-lat.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+#to-note { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  background: rgba(0, 0, 0, .72); opacity: 0; transition: opacity .35s ease; }
+#to-note.on { opacity: 1; }
+#to-note .pg { position: relative; width: min(620px, 82vw); height: min(86vh, 860px); padding: 58px 46px 40px 96px; box-sizing: border-box;
+  transform: rotate(-1.2deg); background-color: #e9e2cf;
+  background-image: linear-gradient(90deg, transparent 72px, rgba(190, 60, 60, .45) 72px, rgba(190, 60, 60, .45) 74px, transparent 74px),
+    repeating-linear-gradient(180deg, transparent 0, transparent 37px, rgba(70, 95, 150, .28) 37px, rgba(70, 95, 150, .28) 38px);
+  background-position: 0 0, 0 20px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .65), inset 0 0 90px rgba(120, 95, 50, .22);
+  font-family: 'Caveat', 'Segoe Print', cursive; font-weight: 500; font-size: 27px; line-height: 38px; color: #23305a; }
+#to-note .pg p { margin: 0; }
+#to-note .pg .gap { height: 38px; }
+#to-note .pg .alien { vertical-align: -6px; margin-left: 4px; fill: none; stroke: #23305a; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+#to-note .pg .sign { position: absolute; right: 52px; bottom: 54px; text-align: right; }
+#to-note .close { position: absolute; left: 50%; bottom: 3.5vh; transform: translateX(-50%); font-family: var(--to-body); font-size: 14px;
+  color: rgba(255, 255, 255, .7); }
+#to-note .close b { color: #fff; font-weight: 600; margin-right: 6px; }
+
+/* ---- кат-сцени: смуги */
+#to-bars { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+#to-bars::before, #to-bars::after { content: ''; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .9s ease; }
+#to-bars::before { top: 0; } #to-bars::after { bottom: 0; }
+#to-bars.on::before, #to-bars.on::after { height: 9vh; }
+body.playmode #to-sub { z-index: 45; }
+
+/* ---- телефон уночі: екран світить, решта кадру тьмяніє й трохи розмивається (око адаптоване до екрана) */
+body.to-phoneopen #gpu { filter: brightness(.45) blur(2px); transition: filter .6s ease; }
+#to-phone .ph { background: radial-gradient(ellipse at 50% 35%, #1a2233 0%, #0b0f16 70%);
+  box-shadow: 0 0 60px 18px rgba(150, 185, 255, .30), 0 0 180px 70px rgba(110, 150, 255, .16), 0 30px 80px rgba(0, 0, 0, .7); }
+#to-phone::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(140, 175, 255, .22) 0%, rgba(120, 160, 255, .07) 32%, transparent 62%); }
+#to-phone .ph-who, #to-phone .ph-time { text-shadow: 0 0 14px rgba(190, 215, 255, .55); }
+#to-phone button { text-shadow: 0 0 12px currentColor; }
+#to-phone .sy { cursor: default; }
+#to-phone .sy.auto { animation: to-sy 1.2s ease forwards; }
+@keyframes to-sy { 0% { opacity: .85; transform: scale(1); } 35% { opacity: 1; transform: scale(1.18); text-shadow: 0 0 28px currentColor, 0 0 60px currentColor; }
+  60% { transform: scale(.94); } 100% { opacity: 1; transform: scale(1.05); text-shadow: 0 0 40px currentColor, 0 0 90px currentColor; } }

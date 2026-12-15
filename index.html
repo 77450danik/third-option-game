@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>Третья опция</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="manifest" href="site.webmanifest" />
+<meta name="theme-color" content="#070b08" />
+<style>
+  :root {
+    --head: "Unbounded", "Segoe UI", sans-serif;
+    --body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --green: #4fe08a;
+  }
+  html, body { margin: 0; height: 100%; background: #070b08; color: #e8efe9; }
+  body { display: flex; align-items: center; justify-content: center; font-family: var(--body); -webkit-font-smoothing: antialiased; }
+  main { width: min(440px, 86vw); }
+  .mark { width: 44px; height: 44px; display: block; margin-bottom: 26px; }
+  h1 { margin: 0; font-family: var(--head); font-weight: 500; font-size: 30px; letter-spacing: .02em; }
+  .ver { margin-top: 8px; font-size: 14px; color: var(--green); }
+  .state { margin-top: 44px; min-height: 66px; }
+  .bar { height: 2px; background: rgba(232, 239, 233, .12); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .25s linear; }
+  .line { margin-top: 12px; display: flex; justify-content: space-between; font-size: 13px; color: rgba(232, 239, 233, .62);
+          font-variant-numeric: tabular-nums; }
+  .num { font-family: var(--head); font-size: 12px; }
+  .note { margin-top: 14px; font-size: 13px; color: rgba(232, 239, 233, .45); line-height: 1.5; }
+  .err { color: #ff8a7a; }
+  button { all: unset; cursor: pointer; font-family: var(--head); font-size: 22px; color: #e8efe9; }
+  button:hover { color: var(--green); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <img class="mark" src="icon.svg" alt="">
+  <h1>Третья опция</h1>
+  <div class="ver">Альфа-версия</div>
+  <div class="state">
+    <div id="load" hidden>
+      <div class="bar"><i id="fill"></i></div>
+      <div class="line"><span id="what">Загрузка ресурсов</span><span class="num" id="mb"></span></div>
+      <div class="note" id="note">При первом запуске ресурсы загружаются один раз, дальше игра запускается из кэша браузера.</div>
+    </div>
+    <button id="play" hidden>Играть</button>
+    <div class="note err" id="err" hidden></div>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const key = (p) => location.origin + '/__to__/' + encodeURIComponent(p);
+const MB = (b) => (b / 1048576).toLocaleString('ru-RU', { maximumFractionDigits: 0 });
+function fail(t) { $('load').hidden = true; $('play').hidden = true; const e = $('err'); e.textContent = t; e.hidden = false; }
+function ready() {
+  $('load').hidden = true; $('play').hidden = false;
+  const go = () => { location.href = 'play.html'; };
+  $('play').onclick = go;
+  window.addEventListener('keydown', (e) => { if (e.code === 'Enter') go(); });
+}
+
+async function main() {
+  if (!('serviceWorker' in navigator) || !('caches' in window) || typeof DecompressionStream === 'undefined')
+    return fail('Браузер не поддерживается. Нужен Chrome или Edge на ПК.');
+  if (!navigator.gpu) return fail('Нужен браузер с WebGPU: Chrome или Edge на ПК.');
+  await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  if (!navigator.serviceWorker.controller)
+    await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 4000); });
+
+  const man = await (await fetch('manifest.json', { cache: 'no-cache' })).json();
+  const data = await caches.open('to-data'), metaC = await caches.open('to-meta');
+  const mr = await metaC.match('/__to_meta__');
+  const meta = mr ? await mr.json() : {};
+  // прибрати те, чого в новій збірці вже нема
+  const live = new Set(man.files.map(f => f.p));
+  for (const p of Object.keys(meta)) if (!live.has(p)) { delete meta[p]; data.delete(key(p)); }
+  const need = man.files.filter(f => meta[f.p] !== f.h);
+  const packs = [...new Set(need.map(f => f.k))].sort((a, b) => a - b);
+  if (!packs.length) return ready();
+
+  const total = packs.reduce((s, k) => s + man.packs[k].n, 0);
+  try { await navigator.storage.persist(); } catch (e) { }
+  try {
+    const est = await navigator.storage.estimate();
+    if (est.quota && est.quota - est.usage < man.raw * 1.05) return fail('Недостаточно места на диске для кэша браузера: нужно около ' + MB(man.raw) + ' МБ.');
+  } catch (e) { }
+  if (Object.keys(meta).length) $('what').textContent = 'Обновление ресурсов';
+  $('load').hidden = false;
+
+  let done = 0, t0 = performance.now();
+  const ui = () => {
+    $('fill').style.width = (100 * done / total).toFixed(2) + '%';
+    const s = (performance.now() - t0) / 1000, v = s > 1 ? done / s : 0;
+    $('mb').textContent = MB(done) + ' / ' + MB(total) + ' МБ' + (v ? '  ·  ' + (v / 1048576).toFixed(1) + ' МБ/с' : '');
+  };
+  ui();
+  const saveMeta = () => metaC.put('/__to_meta__', new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json' } }));
+  async function one(k) {
+    const pk = man.packs[k];
+    for (let att = 0; ; att++) {
+      let got = 0;
+      try {
+        const r = await fetch(pk.u, { cache: 'no-cache' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const rd = r.body.getReader(), chunks = [];
+        for (;;) { const { done: end, value } = await rd.read(); if (end) break; chunks.push(value); got += value.length; done += value.length; ui(); }
+        const blob = new Blob(chunks);
+        for (const f of man.files) {
+          if (f.k !== k || meta[f.p] === f.h) continue;
+          const body = blob.slice(f.o, f.o + f.l).stream().pipeThrough(new DecompressionStream('gzip'));
+          await data.put(key(f.p), new Response(body, { headers: { 'content-type': f.t } }));
+          meta[f.p] = f.h;
+        }
+        await saveMeta();
+        return;
+      } catch (e) {
+        done -= got; ui();
+        if (att >= 3) throw e;
+        await new Promise(r => setTimeout(r, 1500 * (att + 1)));
+      }
+    }
+  }
+  const queue = packs.slice();
+  await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()); }));
+  done = total; ui();
+  ready();
+}
+main().catch(e => {
+  if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || '')))
+    return fail('Недостаточно места для кэша браузера (нужно около 2,2 ГБ). Освободите место на диске и обновите страницу — загрузка продолжится с того же места.');
+  fail('Не удалось загрузить ресурсы: ' + String((e && e.message) || e).replace(/\.+$/, '') + '. Обновите страницу — загрузка продолжится с того же места.');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{"name": "Третья опция", "short_name": "Третья опция", "start_url": "./", "display": "fullscreen", "background_color": "#070b08", "theme_color": "#070b08", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]}
